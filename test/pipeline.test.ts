@@ -64,7 +64,7 @@ describe('a comment that matches an active rule', () => {
     expect(openai.calls[0]?.authorization).toBe('Bearer test-openai-key');
     expect(openai.calls[0]?.body).toMatchObject({
       model: 'gpt-6-luna',
-      input: expect.stringContaining('Is this suitable for beginners?'),
+      input: expect.stringContaining('is this suitable for beginners?'),
       instructions: expect.stringContaining('Be warm'),
     });
     expect(dmCalls()).toEqual([
