@@ -417,8 +417,21 @@ describe('npm run update, end to end', () => {
     // leave destination paths and all other Git arguments untouched.
     const gitArgs = [...args];
     if (args[0] === 'clone' || args[0] === 'fetch') {
-      const sourceIndex = args.findIndex((arg, index) => index > 0 && !arg.startsWith('-'));
-      const source = gitArgs[sourceIndex];
+      // Git clone/fetch accept options before the source. Skip options that
+      // take a value, plus flags, then convert the actual source operand.
+      const valueOptions = new Set(['-o', '--origin', '-b', '--branch', '-u', '--upload-pack', '--depth', '--shallow-since', '--shallow-exclude', '--reference', '--separate-git-dir', '--server-option', '--config']);
+      let sourceIndex = -1;
+      for (let i = 1; i < args.length; i += 1) {
+        const arg = args[i];
+        if (valueOptions.has(arg)) {
+          i += 1;
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        sourceIndex = i;
+        break;
+      }
+      const source = sourceIndex >= 0 ? gitArgs[sourceIndex] : undefined;
       if (source && /^[A-Za-z]:[\\/]/.test(source)) {
         gitArgs[sourceIndex] = pathToFileURL(source).href;
       }
