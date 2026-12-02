@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
   OFFICIAL_REPO,
   abortFailedMessage,
@@ -413,8 +413,8 @@ describe('npm run update, end to end', () => {
 
   const sh = (cwd: string, args: string[]): string => {
     // Git for Windows can parse an absolute C:\\ path as an SSH-style remote
-    // (host:path). Convert only local clone/fetch source operands to file URLs;
-    // leave destination paths and all other Git arguments untouched.
+    // (host:path). Convert only local clone/fetch source operands to Git Bash
+    // drive paths; leave destination paths and all other Git arguments untouched.
     const gitArgs = [...args];
     if (args[0] === 'clone' || args[0] === 'fetch') {
       // Git clone/fetch accept options before the source. Skip options that
@@ -433,7 +433,7 @@ describe('npm run update, end to end', () => {
       }
       const source = sourceIndex >= 0 ? gitArgs[sourceIndex] : undefined;
       if (source && /^[A-Za-z]:[\\/]/.test(source)) {
-        gitArgs[sourceIndex] = pathToFileURL(source).href;
+        gitArgs[sourceIndex] = source.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
       }
     }
     const res = spawnSync('git', gitArgs, { cwd, env, encoding: 'utf8' });
