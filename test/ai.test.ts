@@ -22,6 +22,7 @@ describe('AI comment DM generation', () => {
       expect(url).toBe('https://api.openai.com/v1/responses');
       expect(init.headers).toMatchObject({ Authorization: 'Bearer test-key' });
       const body = JSON.parse(String(init.body));
+      expect(body.store).toBe(false);
       expect(body.input).toContain('Can you send me the guide?');
       expect(body.instructions).toContain('Be friendly');
       expect(body.instructions).toContain('https://example.com/guide');
