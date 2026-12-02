@@ -245,7 +245,7 @@ export async function insertRule(
       `INSERT INTO rules (
          ig_user_id, label, keywords, match_mode, exclude_keywords, match_all, reply_without_dm, media_id, dm_text,
          public_reply_text, ai_enabled, ai_instructions, active, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
     )
     .bind(
       row.ig_user_id,
