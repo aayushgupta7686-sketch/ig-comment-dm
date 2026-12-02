@@ -540,7 +540,7 @@ describe('npm run update, end to end', () => {
     const source = join(dir, 'local source with spaces');
     mkdirSync(source);
     sh(source, ['init', '-q', '-b', 'main']);
-    write(join(source, 'README.md'), 'Windows local path regression\\n');
+    write(join(source, 'README.md'), 'Windows local path regression\n');
     sh(source, ['add', '.']);
     sh(source, ['commit', '-q', '-m', 'Path with spaces']);
     
