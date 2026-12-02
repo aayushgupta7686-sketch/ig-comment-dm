@@ -472,17 +472,18 @@ async function main(): Promise<void> {
       hint: `Git could not identify the repository root from ${ROOT}. Git said:\n${top.out.trim()}\n\n${message.hint}`,
     });
   }
-  const reportedRoot = realpathSync(top.out.trim());
-  const expectedRoot = realpathSync(ROOT);
-  // Windows paths are case-insensitive and may use either slash style or the
-  // extended-length prefix. Normalize those differences before comparing.
-  const normalizeWindowsPath = (value: string): string => {
-    const withoutExtendedPrefix = value.startsWith('\\\\?\\') ? value.slice(4) : value;
-    return withoutExtendedPrefix.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase();
-  };
+  const reportedRoot = top.out.trim();
+  const expectedRoot = ROOT;
+  // On Windows, Git may report a long path while Node's cwd came from an
+  // 8.3 short path (for example RUNNER~1). Compare filesystem identity rather
+  // than path strings so aliases of the same directory compare equal.
   const sameRoot = process.platform === 'win32'
-    ? normalizeWindowsPath(reportedRoot) === normalizeWindowsPath(expectedRoot)
-    : reportedRoot === expectedRoot;
+    ? (() => {
+        const reported = statSync(reportedRoot, { bigint: true });
+        const expected = statSync(expectedRoot, { bigint: true });
+        return reported.dev === expected.dev && reported.ino === expected.ino;
+      })()
+    : realpathSync(reportedRoot) === realpathSync(expectedRoot);
   if (!sameRoot) {
     const message = noGitMessage(true);
     stop({
