@@ -73,6 +73,8 @@ export type Rule = {
   mediaId: string | null;
   media: Media | null;
   dmText: string;
+  aiEnabled: boolean;
+  aiInstructions: string;
   publicReplies: string[];
   active: boolean;
   createdAt: number;
@@ -89,6 +91,8 @@ export type RuleInput = {
   replyWithoutDm: boolean;
   mediaId: string | null;
   dmText: string;
+  aiEnabled: boolean;
+  aiInstructions: string;
   publicReplies: string[];
 };
 
