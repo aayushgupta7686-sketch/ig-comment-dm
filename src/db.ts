@@ -234,8 +234,8 @@ export async function insertRule(
     reply_without_dm: number;
     media_id: string | null;
     dm_text: string;
-    ai_enabled: number;
-    ai_instructions: string;
+    ai_enabled?: number;
+    ai_instructions?: string;
     public_reply_text: string | null;
     created_at: number;
   },
@@ -258,8 +258,8 @@ export async function insertRule(
       row.media_id,
       row.dm_text,
       row.public_reply_text,
-      row.ai_enabled,
-      row.ai_instructions,
+      row.ai_enabled ?? 0,
+      row.ai_instructions ?? '',
       row.created_at,
     )
     .run();
