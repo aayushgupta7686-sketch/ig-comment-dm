@@ -465,14 +465,29 @@ async function main(): Promise<void> {
   const top = git(['rev-parse', '--show-toplevel']);
   if (top.code === 127) stop(noGitMessage(false));
   // A ZIP unpacked inside some other repository would otherwise pass.
-  // Windows paths are case-insensitive, but Git may report the checkout path
-  // using different casing from the path Node derived from import.meta.url.
-  const reportedRoot = top.code === 0 ? realpathSync(top.out.trim()) : '';
+  if (top.code !== 0) {
+    const message = noGitMessage(true);
+    stop({
+      ...message,
+      hint: `Git could not identify the repository root from ${ROOT}. Git said:\n${top.out.trim()}\n\n${message.hint}`,
+    });
+  }
+  const reportedRoot = realpathSync(top.out.trim());
   const expectedRoot = realpathSync(ROOT);
+  // Windows paths are case-insensitive and may use either slash style or the
+  // extended-length prefix. Normalize those differences before comparing.
+  const normalizeWindowsPath = (value: string): string =>
+    value.replace(/^\\\\\\?\\/, '').replace(/\\//g, '\\\\').replace(/\\\\+$/, '').toLowerCase();
   const sameRoot = process.platform === 'win32'
-    ? reportedRoot.toLowerCase() === expectedRoot.toLowerCase()
+    ? normalizeWindowsPath(reportedRoot) === normalizeWindowsPath(expectedRoot)
     : reportedRoot === expectedRoot;
-  if (top.code !== 0 || !sameRoot) stop(noGitMessage(true));
+  if (!sameRoot) {
+    const message = noGitMessage(true);
+    stop({
+      ...message,
+      hint: `Git reports repository root ${reportedRoot}, but this script expects ${expectedRoot}.\n\n${message.hint}`,
+    });
+  }
 
   // A rebase or bisect also leaves HEAD off any branch, and switching branches
   // would be the wrong advice for both, so these come first.
