@@ -484,7 +484,7 @@ describe('npm run update, end to end', () => {
   };
 
   before(() => {
-    dir = mkdtempSync(join(tmpdir(), 'ig update-'));
+    dir = mkdtempSync(join(tmpdir(), 'ig-update-'));
     write(join(dir, 'gitconfig'), '');
     const inherited = Object.entries(process.env).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string' && !/^(GIT_|UPDATE_)/.test(entry[0]),
@@ -534,6 +534,25 @@ describe('npm run update, end to end', () => {
 
   after(() => {
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('clones and fetches from a real Windows local path containing spaces', () => {
+    const source = join(dir, 'local source with spaces');
+    mkdirSync(source);
+    sh(source, ['init', '-q', '-b', 'main']);
+    write(join(source, 'README.md'), 'Windows local path regression\\n');
+    sh(source, ['add', '.']);
+    sh(source, ['commit', '-q', '-m', 'Path with spaces']);
+    
+    const bare = join(dir, 'bare destination.git');
+    sh(dir, ['clone', '-q', '--bare', source, bare]);
+    assert.equal(existsSync(join(bare, 'HEAD')), true);
+
+    const target = join(dir, 'fetch target');
+    mkdirSync(target);
+    sh(target, ['init', '-q', '-b', 'main']);
+    sh(target, ['fetch', '-q', bare, 'main']);
+    assert.equal(sh(target, ['show', 'FETCH_HEAD:README.md']), 'Windows local path regression');
   });
 
   // A clone of the first version, as someone who ran npm run setup has.
