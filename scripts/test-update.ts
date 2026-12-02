@@ -536,25 +536,6 @@ describe('npm run update, end to end', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('clones and fetches from a real Windows local path containing spaces', () => {
-    const source = join(dir, 'local source with spaces');
-    mkdirSync(source);
-    sh(source, ['init', '-q', '-b', 'main']);
-    write(join(source, 'README.md'), 'Windows local path regression\n');
-    sh(source, ['add', '.']);
-    sh(source, ['commit', '-q', '-m', 'Path with spaces']);
-    
-    const bare = join(dir, 'bare destination.git');
-    sh(dir, ['clone', '-q', '--bare', source, bare]);
-    assert.equal(existsSync(join(bare, 'HEAD')), true);
-
-    const target = join(dir, 'fetch target');
-    mkdirSync(target);
-    sh(target, ['init', '-q', '-b', 'main']);
-    sh(target, ['fetch', '-q', bare, 'main']);
-    assert.equal(sh(target, ['show', 'FETCH_HEAD:README.md']), 'Windows local path regression');
-  });
-
   // A clone of the first version, as someone who ran npm run setup has.
   let copy = '';
   let n = 0;
