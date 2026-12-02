@@ -52,6 +52,8 @@ export async function seedRule(
     mediaId?: string | null;
     dmText?: string;
     publicReply?: string | null;
+    aiEnabled?: boolean;
+    aiInstructions?: string;
     active?: boolean;
   } = {},
 ): Promise<number> {
@@ -65,6 +67,8 @@ export async function seedRule(
     reply_without_dm: opts.replyWithoutDm ? 1 : 0,
     media_id: opts.mediaId ?? null,
     dm_text: opts.dmText ?? 'Here is your guide: https://example.com/guide',
+    ai_enabled: opts.aiEnabled ? 1 : 0,
+    ai_instructions: opts.aiInstructions ?? '',
     public_reply_text: opts.publicReply ?? null,
     created_at: NOW,
   });
