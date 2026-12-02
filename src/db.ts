@@ -891,6 +891,9 @@ export type ClaimedSend = {
   comment_text: string | null;
   ai_enabled: number | null;
   ai_instructions: string | null;
+  comment_text: string | null;
+  ai_enabled: number | null;
+  ai_instructions: string | null;
   public_reply_text: string | null;
   rule_active: number | null;
   extra_replies: number;
