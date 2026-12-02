@@ -118,6 +118,7 @@ export async function seedQueued(opts: {
   username?: string | null;
   commenterId?: string;
   igUserId?: string;
+  commentText?: string | null;
 }): Promise<void> {
   await insertSend(env.DB, {
     comment_id: opts.commentId,
@@ -129,6 +130,7 @@ export async function seedQueued(opts: {
     dm_status: 'queued',
     now: NOW,
     leaseUntil: NOW,
+    comment_text: opts.commentText ?? null,
   });
 }
 
