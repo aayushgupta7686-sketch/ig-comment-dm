@@ -49,6 +49,25 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ""
 
+  windows-unit:
+    name: Windows Git local-path and unit tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      # This must run on Windows: test-update exercises local Git clone/fetch
+      # paths under the actual Windows temp directory.
+      - name: Unit tests on Windows
+        run: npm run test:unit
+
   integration:
     name: Integration tests
     # A separate job so a PR shows at a glance whether the Worker still
