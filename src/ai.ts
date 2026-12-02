@@ -28,6 +28,7 @@ export async function generateCommentDm(
       },
       body: JSON.stringify({
         model: options.model || 'gpt-6-luna',
+        reasoning: { effort: 'none' },
         store: false,
         instructions: [
           'Write exactly one helpful, natural Instagram direct message.',
