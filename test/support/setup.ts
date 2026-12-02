@@ -1,7 +1,7 @@
 import { applyD1Migrations, reset } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
-import { meta, metaHandlers, network } from './meta.ts';
+import { meta, metaHandlers, network, openai, openaiHandler } from './meta.ts';
 import { FROZEN_NOW_MS } from './seed.ts';
 
 beforeAll(() => network.enable());
@@ -19,7 +19,8 @@ beforeEach(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 
   meta.reset();
-  network.use(...metaHandlers);
+  openai.reset();
+  network.use(...metaHandlers, openaiHandler);
 });
 
 afterEach(() => {
