@@ -52,8 +52,18 @@ const SEND_COST = 3;
 export const SEND_NOW_COST = SEND_COST + 4;
 const DRAIN_ACCOUNT_COST = 3;
 
-function sendCost(extraReplies: number): number {
-  return SEND_COST + (extraReplies > 0 ? 1 + 3 * extraReplies : 0);
+/** A rule uses one extra outbound subrequest when its AI prompt can run. */
+function usesAiDm(
+  rule: Pick<Rule, 'ai_enabled' | 'ai_instructions'>,
+  commentText: string | null | undefined,
+  apiKey?: string,
+): boolean {
+  return Boolean(apiKey && rule.ai_enabled === 1 && commentText && rule.ai_instructions?.trim());
+}
+
+/** Includes the OpenAI Responses request when AI generation will actually run. */
+export function sendCost(extraReplies: number, aiRequest = false): number {
+  return SEND_COST + (aiRequest ? 1 : 0) + (extraReplies > 0 ? 1 + 3 * extraReplies : 0);
 }
 
 export const NO_TIME_FOR_PUBLIC_REPLY_ERROR =
@@ -160,6 +170,7 @@ export async function admitComment(
     });
   }
   const { rule } = match;
+  const aiRequest = usesAiDm(rule, comment.text, env.OPENAI_API_KEY);
   // Planned now, while the comment's text is at hand, and recorded with the
   // comment's row: `queued` for each reply that waits for the DM, `skipped`
   // with the reason for the rest.
@@ -172,7 +183,7 @@ export async function admitComment(
     });
 
   let token: string | null = null;
-  if (sendBy !== undefined && hasTimeForCall(sendBy) && subrequests.take(SEND_NOW_COST - SEND_COST + sendCost(posting))) {
+  if (sendBy !== undefined && hasTimeForCall(sendBy) && subrequests.take(SEND_NOW_COST - SEND_COST + sendCost(posting, aiRequest))) {
     try {
       token = await decryptAesGcm(env.TOKEN_ENCRYPTION_KEY, account.token_iv, account.access_token_enc);
     } catch (err) {
@@ -478,7 +489,8 @@ async function drainAccount(
   try {
     claimed = await claimDueSends(env.DB, account.ig_user_id, now, granted, now + SEND_LEASE_SECONDS);
     for (const row of claimed) {
-      if (!hasTimeForCall(deadline) || !subrequests.take(sendCost(row.extra_replies))) break;
+      const aiRequest = usesAiDm(row, row.comment_text, env.OPENAI_API_KEY);
+      if (!hasTimeForCall(deadline) || !subrequests.take(sendCost(row.extra_replies, aiRequest))) break;
       started++;
       // The call is counted before it's made: if anything below throws, it
       // may have gone out, and its slot stays used.
