@@ -69,7 +69,7 @@ export function RuleEditor({ rule, template, onDone }: { rule: Rule | null; temp
   });
 
   const links = useMemo(() => form.dmText.match(/https?:\/\/\S+/g) ?? [], [form.dmText]);
-  const canSave = (form.matchAll || form.keywords.length > 0) && form.dmText.trim().length > 0;
+  const canSave = (form.matchAll || form.keywords.length > 0) && form.dmText.trim().length > 0 && (!form.aiEnabled || form.aiInstructions.trim().length > 0);
 
   return (
     <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -160,7 +160,7 @@ export function RuleEditor({ rule, template, onDone }: { rule: Rule | null; temp
               <Switch checked={form.aiEnabled} onCheckedChange={(v) => set('aiEnabled', v)} />
               Personalize this DM with AI
             </label>
-            <p className="text-xs text-fg-muted">AI uses the comment and your instructions to write a tailored message. If AI fails, the fixed DM above is sent instead. Off by default.</p>
+            <p className="text-xs text-fg-muted">When enabled, the commenter’s text and your instructions are sent to OpenAI to draft a tailored DM. If AI fails, the fixed DM above is sent instead. Off by default.</p>
             {form.aiEnabled ? (
               <Field label="AI instructions" hint="Describe your offer, tone, and what the DM should include. Max 3,000 characters.">
                 <Textarea value={form.aiInstructions} onChange={(e) => set('aiInstructions', e.target.value.slice(0, 3000))} rows={4} aria-label="AI instructions" />
