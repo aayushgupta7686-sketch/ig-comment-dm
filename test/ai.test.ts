@@ -63,6 +63,27 @@ describe('AI comment DM generation', () => {
     }
   });
 
+  it('rejects a generated DM that drops the username placeholder', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ output_text: 'Here is your guide.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+    try {
+      await expect(
+        generateCommentDm(
+          'Please send the guide',
+          'Be concise.',
+          'Hey {username}, here is the guide: https://example.com/guide',
+          { apiKey: 'test-key' },
+        ),
+      ).rejects.toThrow('omitted the {username} placeholder');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not call OpenAI when the API key is absent', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
