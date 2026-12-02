@@ -477,8 +477,8 @@ async function main(): Promise<void> {
   // Windows paths are case-insensitive and may use either slash style or the
   // extended-length prefix. Normalize those differences before comparing.
   const normalizeWindowsPath = (value: string): string => {
-    const withoutExtendedPrefix = value.startsWith('\\\\?\\\\') ? value.slice(4) : value;
-    return withoutExtendedPrefix.replaceAll('/', '\\\\').replace(/\\\\+$/, '').toLowerCase();
+    const withoutExtendedPrefix = value.startsWith('\\\\?\\') ? value.slice(4) : value;
+    return withoutExtendedPrefix.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase();
   };
   const sameRoot = process.platform === 'win32'
     ? normalizeWindowsPath(reportedRoot) === normalizeWindowsPath(expectedRoot)
