@@ -1068,6 +1068,8 @@ type RuleFormValues = {
   reply_without_dm: boolean;
   media_id: string;
   dm_text: string;
+  ai_enabled: boolean;
+  ai_instructions: string;
   /** The main reply first, then the variations, in the fields they came from. */
   public_replies: string[];
 };
@@ -1083,6 +1085,8 @@ function formValuesFromRule(rule: Rule): RuleFormValues {
     reply_without_dm: rule.reply_without_dm === 1,
     media_id: rule.media_id ?? '',
     dm_text: rule.dm_text,
+    ai_enabled: rule.ai_enabled === 1,
+    ai_instructions: rule.ai_instructions ?? '',
     public_replies: parsePublicReplies(rule.public_reply_text),
   };
 }
@@ -1099,6 +1103,8 @@ function formValuesFromPost(f: Record<string, string>): RuleFormValues {
     reply_without_dm: f.reply_without_dm === '1',
     media_id: f.media_id ?? '',
     dm_text: f.dm_text ?? '',
+    ai_enabled: f.ai_enabled === '1',
+    ai_instructions: f.ai_instructions ?? '',
     public_replies: replyFields(f),
   };
 }
@@ -1115,6 +1121,8 @@ function formValuesFromTemplate(t: RuleTemplate, igUserId: string): RuleFormValu
     reply_without_dm: false,
     media_id: '',
     dm_text: t.dm,
+    ai_enabled: false,
+    ai_instructions: '',
     public_replies: [...t.publicReplies],
   };
 }
@@ -1258,6 +1266,11 @@ function ruleForm(opts: {
           need in this one, link included.
           <code>{username}</code> puts in their Instagram name and counts as 30. It’s the only placeholder for now.
         </p>
+        <label><input type="checkbox" name="ai_enabled" value="1" ${v.ai_enabled ? 'checked' : ''} /> Use AI to personalize this DM</label>
+        <p class="muted">When enabled, the commenter’s text and your instructions below are sent to OpenAI to draft the DM. If AI is unavailable, the fixed DM above is sent instead. Leave off to keep current behaviour.</p>
+        <label for="ai_instructions">AI instructions (optional)</label>
+        <textarea id="ai_instructions" name="ai_instructions" maxlength="3000" placeholder="Explain what you offer, the tone, and what the DM should include.">${v.ai_instructions}</textarea>
+        <p class="muted">Required when AI is on; up to 3,000 characters. Do not put secrets or private customer data here.</p>
         <label for="public_reply_text">Public reply under their comment (optional)</label>
         <textarea id="public_reply_text" name="public_reply_text" maxlength="${String(PUBLIC_REPLY_MAX)}">${mainReply}</textarea>
         <p class="muted">
@@ -1465,6 +1478,10 @@ export function readRuleFields(form: Record<string, string>, accounts: readonly 
   // character against maxlength. Without this, a message that fit the box
   // could still fail the length check below.
   const dm = (form.dm_text ?? '').replace(/\r\n/g, '\n').trim();
+  const aiEnabled = form.ai_enabled === '1';
+  const aiInstructions = (form.ai_instructions ?? '').replace(/\r\n/g, '\n').trim();
+  if (aiInstructions.length > 3000) return { error: 'AI instructions must be 3,000 characters or fewer.' };
+  if (aiEnabled && !aiInstructions) return { error: 'Add instructions for the AI, or turn AI personalization off.' };
   const label = (form.label ?? '').trim();
   const ig = (form.ig_user_id ?? '').trim();
   const media = (form.media_id ?? '').trim();
@@ -1524,6 +1541,8 @@ export function readRuleFields(form: Record<string, string>, accounts: readonly 
       reply_without_dm: replyWithoutDm ? 1 : 0,
       media_id: media || null,
       dm_text: dm,
+      ai_enabled: aiEnabled ? 1 : 0,
+      ai_instructions: aiInstructions,
       public_reply_text: serializePublicReplies(replies),
     },
   };

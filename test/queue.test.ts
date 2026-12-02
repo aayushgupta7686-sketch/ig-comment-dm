@@ -2,12 +2,12 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { QUEUE_EXPIRY_SECONDS, SENDS_PER_MINUTE } from '../src/crypto.ts';
 import { runMinute } from '../src/cron.ts';
-import { claimDueSends, deleteRule, reserveSends, toggleRule } from '../src/db.ts';
+import { claimDueSends, deleteRule, getAccount, listActiveRules, reserveSends, toggleRule } from '../src/db.ts';
 import { processWebhook } from '../src/process.ts';
-import { ACCOUNT_PAUSED_REASON, EXPIRED_ERROR, LEASE_ERROR, RULE_DELETED_ERROR, RULE_OFF_ERROR, drainQueue, minuteOf } from '../src/queue.ts';
+import { ACCOUNT_PAUSED_REASON, EXPIRED_ERROR, LEASE_ERROR, RULE_DELETED_ERROR, RULE_OFF_ERROR, admitComment, drainQueue, minuteOf, sendCost } from '../src/queue.ts';
 import { EXTRA_REPLY_NO_DM } from '../src/other-replies.ts';
 import { Subrequests } from '../src/subrequests.ts';
-import { type MetaCall, type MetaReply, meta } from './support/meta.ts';
+import { type MetaCall, type MetaReply, meta, openai } from './support/meta.ts';
 import {
   DAY,
   FROZEN_NOW_MS,
@@ -152,6 +152,62 @@ describe('Instagram’s hourly limit', () => {
 });
 
 describe('sending from the queue', () => {
+  it('uses OpenAI for a queued AI-enabled send', async () => {
+    await seedAccount();
+    const ruleId = await seedRule({ aiEnabled: true, aiInstructions: 'Be helpful and answer the commenter briefly.' });
+    await seedQueued({
+      commentId: 'ai-queued',
+      ruleId,
+      commentText: 'Could you send the beginner notes?',
+    });
+    openai.outputText = 'Of course — here are the beginner notes: https://example.com/guide';
+
+    await runMinutes();
+
+    expect(openai.calls).toHaveLength(1);
+    expect(openai.calls[0]?.body).toMatchObject({
+      input: expect.stringContaining('Could you send the beginner notes?'),
+      instructions: expect.stringContaining('Be helpful'),
+    });
+    expect(meta.callsTo('POST', '/:id/messages')).toEqual([
+      expect.objectContaining({
+        body: {
+          recipient: { comment_id: 'ai-queued' },
+          message: { text: 'Of course — here are the beginner notes: https://example.com/guide' },
+        },
+      }),
+    ]);
+    expect(await sentRow('ai-queued')).toMatchObject({ dm_status: 'ok', attempts: 1 });
+  });
+
+  it('reserves one extra subrequest for an AI request before immediate delivery', async () => {
+    await seedAccount();
+    await seedRule({ aiEnabled: true, aiInstructions: 'Be helpful.' });
+    const account = await getAccount(env.DB, IG_USER);
+    const rules = await listActiveRules(env.DB, IG_USER);
+    expect(account).not.toBeNull();
+
+    const budget = new Subrequests(7);
+    const written = await admitComment(env, account!, rules, {
+      id: 'ai-budgeted',
+      commenterId: '9100000000000001',
+      text: 'guide please',
+      mediaId: '18000000000000777',
+      username: 'a_fan',
+      at: NOW,
+    }, budget, FROZEN_NOW_MS + 25_000);
+
+    expect(written).toBe(true);
+    expect(budget.left).toBe(6);
+    expect(await sentRow('ai-budgeted')).toMatchObject({ dm_status: 'queued', attempts: 0 });
+    expect(openai.calls).toEqual([]);
+    expect(dmTargets()).toEqual([]);
+  });
+
+  it('includes the extra OpenAI call in the per-send subrequest cost', () => {
+    expect(sendCost(0, true)).toBe(sendCost(0, false) + 1);
+    expect(sendCost(2, true)).toBe(sendCost(2, false) + 1);
+  });
   it('sends each queued comment once when two minute jobs drain at the same time', async () => {
     await seedAccount();
     const ruleId = await seedRule();

@@ -119,13 +119,20 @@ describe('the dashboard API', () => {
         keywords: ['fifa', 'guide'],
         matchMode: 'word',
         dmText: 'Here you go: https://drive.google.com/file/d/abc/view',
+        aiEnabled: true,
+        aiInstructions: 'Answer questions about the guide in a friendly tone.',
         publicReplies: ['Check your DMs', 'Sent!'],
       }),
     });
     expect(made.json.error ?? null).toBeNull();
     expect(made.status).toBe(201);
-    const rule = made.json.rule as { id: number; keywords: string[]; publicReplies: string[] };
-    expect(rule).toMatchObject({ keywords: ['fifa', 'guide'], publicReplies: ['Check your DMs', 'Sent!'] });
+    const rule = made.json.rule as { id: number; keywords: string[]; publicReplies: string[]; aiEnabled: boolean; aiInstructions: string };
+    expect(rule).toMatchObject({
+      keywords: ['fifa', 'guide'],
+      publicReplies: ['Check your DMs', 'Sent!'],
+      aiEnabled: true,
+      aiInstructions: 'Answer questions about the guide in a friendly tone.',
+    });
 
     const edited = await api(browser, `/rules/${rule.id}`, {
       method: 'PUT',

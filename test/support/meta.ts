@@ -164,3 +164,30 @@ network.configure({
 export const metaHandlers = META_HOSTS.map((host) =>
   http.all(`https://${host}/*`, ({ request }) => meta.handle(request)),
 );
+
+type OpenAiCall = { authorization: string | null; body: Record<string, unknown> };
+
+/** Deterministic stand-in for the optional OpenAI Responses API. */
+class FakeOpenAI {
+  calls: OpenAiCall[] = [];
+  status = 200;
+  outputText = 'AI-personalized DM';
+
+  reset(): void {
+    this.calls = [];
+    this.status = 200;
+    this.outputText = 'AI-personalized DM';
+  }
+
+  async handle(request: Incoming): Promise<Response> {
+    const body = JSON.parse(await request.text()) as Record<string, unknown>;
+    this.calls.push({ authorization: request.headers.get('Authorization'), body });
+    if (this.status >= 400) {
+      return Response.json({ error: { message: 'simulated OpenAI failure' } }, { status: this.status });
+    }
+    return Response.json({ output_text: this.outputText });
+  }
+}
+
+export const openai = new FakeOpenAI();
+export const openaiHandler = http.post('https://api.openai.com/v1/responses', ({ request }) => openai.handle(request));

@@ -183,7 +183,7 @@ export async function accountsNeedingRefresh(db: D1Database, expiresBefore: numb
 // Every reader selects the same columns, so a migration that adds one to
 // `rules` is a one-line change here rather than four that can drift apart.
 const RULE_COLUMNS =
-  'id, ig_user_id, label, keywords, match_mode, exclude_keywords, match_all, reply_without_dm, media_id, dm_text, public_reply_text, active, created_at';
+  'id, ig_user_id, label, keywords, match_mode, exclude_keywords, match_all, reply_without_dm, media_id, dm_text, ai_enabled, ai_instructions, public_reply_text, active, created_at';
 
 export async function listActiveRules(db: D1Database, igUserId: string): Promise<Rule[]> {
   const { results } = await db
@@ -234,6 +234,8 @@ export async function insertRule(
     reply_without_dm: number;
     media_id: string | null;
     dm_text: string;
+    ai_enabled?: number;
+    ai_instructions?: string;
     public_reply_text: string | null;
     created_at: number;
   },
@@ -242,8 +244,8 @@ export async function insertRule(
     .prepare(
       `INSERT INTO rules (
          ig_user_id, label, keywords, match_mode, exclude_keywords, match_all, reply_without_dm, media_id, dm_text,
-         public_reply_text, active, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+         public_reply_text, ai_enabled, ai_instructions, active, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
     )
     .bind(
       row.ig_user_id,
@@ -256,6 +258,8 @@ export async function insertRule(
       row.media_id,
       row.dm_text,
       row.public_reply_text,
+      row.ai_enabled ?? 0,
+      row.ai_instructions ?? '',
       row.created_at,
     )
     .run();
@@ -274,6 +278,8 @@ export async function updateRule(
     reply_without_dm: number;
     media_id: string | null;
     dm_text: string;
+    ai_enabled: number;
+    ai_instructions: string;
     public_reply_text: string | null;
   },
 ): Promise<void> {
@@ -281,7 +287,7 @@ export async function updateRule(
     .prepare(
       `UPDATE rules
        SET ig_user_id = ?, label = ?, keywords = ?, match_mode = ?, exclude_keywords = ?, match_all = ?,
-           reply_without_dm = ?, media_id = ?, dm_text = ?, public_reply_text = ?
+           reply_without_dm = ?, media_id = ?, dm_text = ?, public_reply_text = ?, ai_enabled = ?, ai_instructions = ?
        WHERE id = ?`,
     )
     .bind(
@@ -295,6 +301,8 @@ export async function updateRule(
       row.media_id,
       row.dm_text,
       row.public_reply_text,
+      row.ai_enabled,
+      row.ai_instructions,
       id,
     )
     .run();
@@ -880,6 +888,9 @@ export type ClaimedSend = {
   username: string | null;
   comment_at: number | null;
   dm_text: string | null;
+  comment_text: string | null;
+  ai_enabled: number | null;
+  ai_instructions: string | null;
   public_reply_text: string | null;
   rule_active: number | null;
   extra_replies: number;
@@ -1034,6 +1045,9 @@ export async function claimDueSends(
        ) AND ${IN_QUEUE}
        RETURNING comment_id, ig_user_id, rule_id, username, comment_at, attempts,
                  (SELECT dm_text FROM rules WHERE rules.id = sent.rule_id) AS dm_text,
+                 comment_text,
+                 (SELECT ai_enabled FROM rules WHERE rules.id = sent.rule_id) AS ai_enabled,
+                 (SELECT ai_instructions FROM rules WHERE rules.id = sent.rule_id) AS ai_instructions,
                  (SELECT public_reply_text FROM rules WHERE rules.id = sent.rule_id) AS public_reply_text,
                  (SELECT active FROM rules WHERE rules.id = sent.rule_id) AS rule_active,
                  (SELECT COUNT(*) FROM sent_extra_replies e

@@ -29,6 +29,7 @@ import { exclusionSkipReason, matchComment } from './match.ts';
 import { type SendResult, classifyRefusal, hasTimeForCall, sendPrivateReply, sendPublicReply } from './meta.ts';
 import { EXTRA_REPLY_NO_DM, EXTRA_REPLY_RULE_GONE, otherRuleSkipReason, planOtherRules } from './other-replies.ts';
 import { fillPlaceholders } from './placeholders.ts';
+import { generateCommentDm } from './ai.ts';
 import { parsePublicReplies, pickReply } from './replies.ts';
 import { SUBREQUESTS_PER_INVOCATION, type Subrequests } from './subrequests.ts';
 import type { Account, Env, Rule } from './types.ts';
@@ -51,8 +52,18 @@ const SEND_COST = 3;
 export const SEND_NOW_COST = SEND_COST + 4;
 const DRAIN_ACCOUNT_COST = 3;
 
-function sendCost(extraReplies: number): number {
-  return SEND_COST + (extraReplies > 0 ? 1 + 3 * extraReplies : 0);
+/** A rule uses one extra outbound subrequest when its AI prompt can run. */
+function usesAiDm(
+  rule: { ai_enabled: number | null; ai_instructions: string | null },
+  commentText: string | null | undefined,
+  apiKey?: string,
+): boolean {
+  return Boolean(apiKey && rule.ai_enabled === 1 && commentText && rule.ai_instructions?.trim());
+}
+
+/** Includes the OpenAI Responses request when AI generation will actually run. */
+export function sendCost(extraReplies: number, aiRequest = false): number {
+  return SEND_COST + (aiRequest ? 1 : 0) + (extraReplies > 0 ? 1 + 3 * extraReplies : 0);
 }
 
 export const NO_TIME_FOR_PUBLIC_REPLY_ERROR =
@@ -159,6 +170,7 @@ export async function admitComment(
     });
   }
   const { rule } = match;
+  const aiRequest = usesAiDm(rule, comment.text, env.OPENAI_API_KEY);
   // Planned now, while the comment's text is at hand, and recorded with the
   // comment's row: `queued` for each reply that waits for the DM, `skipped`
   // with the reason for the rest.
@@ -171,7 +183,7 @@ export async function admitComment(
     });
 
   let token: string | null = null;
-  if (sendBy !== undefined && hasTimeForCall(sendBy) && subrequests.take(SEND_NOW_COST - SEND_COST + sendCost(posting))) {
+  if (sendBy !== undefined && hasTimeForCall(sendBy) && subrequests.take(SEND_NOW_COST - SEND_COST + sendCost(posting, aiRequest))) {
     try {
       token = await decryptAesGcm(env.TOKEN_ENCRYPTION_KEY, account.token_iv, account.access_token_enc);
     } catch (err) {
@@ -212,11 +224,14 @@ export async function admitComment(
         username: comment.username ?? null,
         comment_at: at,
         dm_text: rule.dm_text,
+        comment_text: comment.text,
+        ai_enabled: rule.ai_enabled,
+        ai_instructions: rule.ai_instructions,
         public_reply_text: rule.public_reply_text,
         rule_active: rule.active,
         extra_replies: posting,
         attempts: 0,
-      }, sendBy!)).called;
+      }, sendBy!, env.OPENAI_API_KEY, env.OPENAI_MODEL)).called;
     if (!called) await refundSendsStatement(env.DB, account.ig_user_id, minute, 1).run();
   }
   return claimed;
@@ -235,7 +250,7 @@ type Delivery = { called: boolean; stop: boolean };
  * act, and that might not hold later, puts the row back in the queue to try
  * again; anything that leaves it unsure whether the DM went out never does.
  */
-async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline: number): Promise<Delivery> {
+async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline: number, aiApiKey?: string, aiModel?: string): Promise<Delivery> {
   const now = nowSeconds();
   const skip =
     row.dm_text == null
@@ -255,7 +270,20 @@ async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline
   // keeps it. When Instagram leaves it out, the text still goes, with
   // `{username}` tidied away.
   const username = row.username ?? undefined;
-  const dmText = fillPlaceholders(row.dm_text, username);
+  let dmTemplate = row.dm_text;
+  if (row.ai_enabled === 1 && row.comment_text && row.ai_instructions?.trim()) {
+    try {
+      dmTemplate = await generateCommentDm(row.comment_text, row.ai_instructions, row.dm_text, {
+        apiKey: aiApiKey,
+        model: aiModel,
+      });
+    } catch (err) {
+      // AI is optional: a provider error must never stop the existing fixed DM.
+      // Log only the provider error, never the comment or generated message.
+      console.warn('AI DM generation failed; using fixed DM', err instanceof Error ? err.message : 'unknown error');
+    }
+  }
+  const dmText = fillPlaceholders(dmTemplate, username);
   const reply = pickReply(parsePublicReplies(row.public_reply_text));
   const publicText = reply ? fillPlaceholders(reply, username) : '';
 
@@ -424,7 +452,9 @@ export async function drainQueue(env: Env, subrequests: Subrequests): Promise<vo
  */
 export function drainRatePerMinute(accounts: number): number {
   const share = (SUBREQUESTS_PER_INVOCATION - 1) / Math.max(1, accounts);
-  return Math.max(0, Math.min(SENDS_PER_MINUTE, Math.floor((share - DRAIN_ACCOUNT_COST) / SEND_COST)));
+  // The displayed queue estimate uses the AI-enabled worst case, so it does
+  // not promise a faster drain rate than the subrequest budget can deliver.
+  return Math.max(0, Math.min(SENDS_PER_MINUTE, Math.floor((share - DRAIN_ACCOUNT_COST) / sendCost(0, true))));
 }
 
 async function drainAccount(
@@ -463,12 +493,13 @@ async function drainAccount(
   try {
     claimed = await claimDueSends(env.DB, account.ig_user_id, now, granted, now + SEND_LEASE_SECONDS);
     for (const row of claimed) {
-      if (!hasTimeForCall(deadline) || !subrequests.take(sendCost(row.extra_replies))) break;
+      const aiRequest = usesAiDm(row, row.comment_text, env.OPENAI_API_KEY);
+      if (!hasTimeForCall(deadline) || !subrequests.take(sendCost(row.extra_replies, aiRequest))) break;
       started++;
       // The call is counted before it's made: if anything below throws, it
       // may have gone out, and its slot stays used.
       calls++;
-      const delivery = await deliver(env.DB, token, row, deadline);
+      const delivery = await deliver(env.DB, token, row, deadline, env.OPENAI_API_KEY, env.OPENAI_MODEL);
       if (!delivery.called) calls--;
       // Instagram asked this account to slow down, or its token died: the
       // rest wait in the queue, without spending a call each to hear it again.

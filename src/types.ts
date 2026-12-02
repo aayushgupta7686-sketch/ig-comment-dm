@@ -9,6 +9,9 @@ export type Env = {
   ADMIN_URL_SECRET: string;
   SESSION_SIGNING_KEY: string;
   PUBLIC_BASE_URL: string;
+  /** Optional OpenAI key; AI DM generation falls back to the saved DM when absent. */
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
   /** Facebook Login for Business configuration id. Set it to use Meta's Unified login (new apps). */
   META_LOGIN_CONFIG_ID?: string;
   /** "on" sends logins to the dashboard app. */
@@ -55,6 +58,8 @@ export type Rule = {
   reply_without_dm: number;
   media_id: string | null;
   dm_text: string;
+  ai_enabled: number;
+  ai_instructions: string;
   public_reply_text: string | null;
   active: number;
   created_at: number;

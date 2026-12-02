@@ -465,7 +465,32 @@ async function main(): Promise<void> {
   const top = git(['rev-parse', '--show-toplevel']);
   if (top.code === 127) stop(noGitMessage(false));
   // A ZIP unpacked inside some other repository would otherwise pass.
-  if (top.code !== 0 || realpathSync(top.out.trim()) !== realpathSync(ROOT)) stop(noGitMessage(true));
+  if (top.code !== 0) {
+    const message = noGitMessage(true);
+    stop({
+      ...message,
+      hint: `Git could not identify the repository root from ${ROOT}. Git said:\n${top.out.trim()}\n\n${message.hint}`,
+    });
+  }
+  const reportedRoot = top.out.trim();
+  const expectedRoot = ROOT;
+  // On Windows, Git may report a long path while Node's cwd came from an
+  // 8.3 short path (for example RUNNER~1). Compare filesystem identity rather
+  // than path strings so aliases of the same directory compare equal.
+  const sameRoot = process.platform === 'win32'
+    ? (() => {
+        const reported = statSync(reportedRoot, { bigint: true });
+        const expected = statSync(expectedRoot, { bigint: true });
+        return reported.dev === expected.dev && reported.ino === expected.ino;
+      })()
+    : realpathSync(reportedRoot) === realpathSync(expectedRoot);
+  if (!sameRoot) {
+    const message = noGitMessage(true);
+    stop({
+      ...message,
+      hint: `Git reports repository root ${reportedRoot}, but this script expects ${expectedRoot}.\n\n${message.hint}`,
+    });
+  }
 
   // A rebase or bisect also leaves HEAD off any branch, and switching branches
   // would be the wrong advice for both, so these come first.

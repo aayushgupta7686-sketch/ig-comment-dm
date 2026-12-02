@@ -412,7 +412,32 @@ describe('npm run update, end to end', () => {
   let v2 = '';
 
   const sh = (cwd: string, args: string[]): string => {
-    const res = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+    // Git for Windows treats a drive-letter path with backslashes as an
+    // scp-like remote (for example, C:\\Users\\name). For local clone/fetch
+    // sources, use forward slashes but preserve the Windows drive (C:/Users/...).
+    // Never convert to Git Bash's /c/... form: that is not a valid local path
+    // for this spawnSync invocation.
+    const gitArgs = [...args];
+    if (args[0] === 'clone' || args[0] === 'fetch') {
+      const valueOptions = new Set(['-o', '--origin', '-b', '--branch', '-u', '--upload-pack', '--depth', '--shallow-since', '--shallow-exclude', '--reference', '--separate-git-dir', '--server-option', '--config']);
+      let sourceIndex = -1;
+      for (let i = 1; i < args.length; i += 1) {
+        const arg = args[i];
+        if (valueOptions.has(arg)) {
+          i += 1;
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        sourceIndex = i;
+        break;
+      }
+      const source = sourceIndex >= 0 ? gitArgs[sourceIndex] : undefined;
+      if (source && /^[A-Za-z]:[\\/]/.test(source)) {
+        assert.ok(existsSync(source), `Git local source path does not exist: ${source}`);
+        gitArgs[sourceIndex] = source.replace(/\\/g, '/');
+      }
+    }
+    const res = spawnSync('git', gitArgs, { cwd, env, encoding: 'utf8' });
     assert.equal(res.status, 0, `git ${args.join(' ')} failed:\n${res.stdout}${res.stderr}`);
     return res.stdout.trim();
   };
@@ -538,7 +563,7 @@ describe('npm run update, end to end', () => {
     assert.match(first.out, /Moved forward to the latest version/);
     assert.equal(head(copy), v2);
     assert.equal(sh(copy, ['remote', 'get-url', 'upstream']), join(dir, 'upstream.git'));
-    assert.equal(sh(copy, ['remote', 'get-url', 'origin']), join(dir, 'v1.git'));
+    assert.equal(sh(copy, ['remote', 'get-url', 'origin']).replace(/\\/g, '/'), join(dir, 'v1.git').replace(/\\/g, '/'));
     assert.equal(existsSync(join(copy, 'migrations/002_add_column.sql')), true);
 
     const again = update(copy, '--yes');
@@ -664,7 +689,7 @@ describe('npm run update, end to end', () => {
     assert.equal(code, 0, out);
     assert.match(out, /wrangler\.toml has changed since: database_id = "feedf00d"/);
     assert.match(out, /Left wrangler\.toml as it is/);
-    assert.match(out, /delete \.git\/ig-comment-dm-update-wrangler\.toml/);
+    assert.match(out, /delete \.git[\\/]ig-comment-dm-update-wrangler\.toml/);
     assert.doesNotMatch(readFileSync(join(copy, 'wrangler.toml'), 'utf8'), /database_id/);
     assert.equal(head(copy), v2);
   });
@@ -690,7 +715,7 @@ describe('npm run update, end to end', () => {
     const again = updateWith({ env: { UPDATE_UPSTREAM_URL: join(dir, `moved-${n}.git`) } }, copy, '--yes');
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /no wrangler\.toml to put it back in: database_id = "c0ffee00"/);
-    assert.match(again.out, /To stop this message, delete \.git\/ig-comment-dm-update-wrangler\.toml/);
+    assert.match(again.out, /To stop this message, delete \.git[\\/]ig-comment-dm-update-wrangler\.toml/);
   });
 
   it('offers to push again after a push that failed, instead of saying there is nothing to do', () => {
