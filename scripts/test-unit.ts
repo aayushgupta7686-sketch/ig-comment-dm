@@ -1270,11 +1270,11 @@ describe('the send queue', () => {
     assert.ok(SENDS_PER_MINUTE * 62 < 750, `${SENDS_PER_MINUTE * 62}`);
   });
 
-  it('shares a minute’s sends between the accounts with DMs waiting', () => {
-    assert.equal(drainRatePerMinute(1), SENDS_PER_MINUTE);
-    assert.equal(drainRatePerMinute(2), 7);
-    assert.equal(drainRatePerMinute(3), 4);
-    assert.ok(drainRatePerMinute(2) * 2 >= 13);
+  it('shares a minute’s sends between the accounts with DMs waiting, budgeting for optional AI calls', () => {
+    assert.equal(drainRatePerMinute(1), 11);
+    assert.equal(drainRatePerMinute(2), 5);
+    assert.equal(drainRatePerMinute(3), 3);
+    assert.equal(drainRatePerMinute(2) * 2, 10);
   });
 
   it('never gives up on a send while the minute job that claimed it can still be sending', () => {
