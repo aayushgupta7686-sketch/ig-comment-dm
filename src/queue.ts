@@ -29,6 +29,7 @@ import { exclusionSkipReason, matchComment } from './match.ts';
 import { type SendResult, classifyRefusal, hasTimeForCall, sendPrivateReply, sendPublicReply } from './meta.ts';
 import { EXTRA_REPLY_NO_DM, EXTRA_REPLY_RULE_GONE, otherRuleSkipReason, planOtherRules } from './other-replies.ts';
 import { fillPlaceholders } from './placeholders.ts';
+import { generateCommentDm } from './ai.ts';
 import { parsePublicReplies, pickReply } from './replies.ts';
 import { SUBREQUESTS_PER_INVOCATION, type Subrequests } from './subrequests.ts';
 import type { Account, Env, Rule } from './types.ts';
@@ -255,7 +256,17 @@ async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline
   // keeps it. When Instagram leaves it out, the text still goes, with
   // `{username}` tidied away.
   const username = row.username ?? undefined;
-  const dmText = fillPlaceholders(row.dm_text, username);
+  let dmTemplate = row.dm_text;
+  if (row.ai_enabled === 1 && row.comment_text && row.ai_instructions?.trim()) {
+    try {
+      dmTemplate = await generateCommentDm(row.comment_text, row.ai_instructions, row.dm_text, {
+        apiKey: (globalThis as unknown as { OPENAI_API_KEY?: string }).OPENAI_API_KEY,
+      });
+    } catch {
+      // AI is optional: a provider error must never stop the existing fixed DM.
+    }
+  }
+  const dmText = fillPlaceholders(dmTemplate, username);
   const reply = pickReply(parsePublicReplies(row.public_reply_text));
   const publicText = reply ? fillPlaceholders(reply, username) : '';
 
