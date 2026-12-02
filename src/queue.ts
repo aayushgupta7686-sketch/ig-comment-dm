@@ -277,8 +277,10 @@ async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline
         apiKey: aiApiKey,
         model: aiModel,
       });
-    } catch {
+    } catch (err) {
       // AI is optional: a provider error must never stop the existing fixed DM.
+      // Log only the provider error, never the comment or generated message.
+      console.warn('AI DM generation failed; using fixed DM', err instanceof Error ? err.message : 'unknown error');
     }
   }
   const dmText = fillPlaceholders(dmTemplate, username);
