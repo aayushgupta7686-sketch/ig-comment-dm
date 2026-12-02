@@ -412,11 +412,10 @@ describe('npm run update, end to end', () => {
   let v2 = '';
 
   const sh = (cwd: string, args: string[]): string => {
-    // Git for Windows treats a drive-letter path with backslashes as an
-    // scp-like remote (for example, C:\\Users\\name). For local clone/fetch
-    // sources, use forward slashes but preserve the Windows drive (C:/Users/...).
-    // Never convert to Git Bash's /c/... form: that is not a valid local path
-    // for this spawnSync invocation.
+    // Git interprets a drive-letter path such as C:/Users/... as an scp-like
+    // remote on Windows. Use a file URL so the drive letter remains explicit
+    // and Git unambiguously treats the source as a local repository.
+    // Do not rewrite it to Git Bash's /c/... form.
     const gitArgs = [...args];
     if (args[0] === 'clone' || args[0] === 'fetch') {
       const valueOptions = new Set(['-o', '--origin', '-b', '--branch', '-u', '--upload-pack', '--depth', '--shallow-since', '--shallow-exclude', '--reference', '--separate-git-dir', '--server-option', '--config']);
@@ -434,7 +433,8 @@ describe('npm run update, end to end', () => {
       const source = sourceIndex >= 0 ? gitArgs[sourceIndex] : undefined;
       if (source && /^[A-Za-z]:[\\/]/.test(source)) {
         assert.ok(existsSync(source), `Git local source path does not exist: ${source}`);
-        gitArgs[sourceIndex] = source.replace(/\\/g, '/');
+        const windowsPath = source.replace(/\\/g, '/');
+        gitArgs[sourceIndex] = `file:///${windowsPath}`;
       }
     }
     const res = spawnSync('git', gitArgs, { cwd, env, encoding: 'utf8' });
@@ -563,7 +563,10 @@ describe('npm run update, end to end', () => {
     assert.match(first.out, /Moved forward to the latest version/);
     assert.equal(head(copy), v2);
     assert.equal(sh(copy, ['remote', 'get-url', 'upstream']), join(dir, 'upstream.git'));
-    assert.equal(sh(copy, ['remote', 'get-url', 'origin']).replace(/\\/g, '/'), join(dir, 'v1.git').replace(/\\/g, '/'));
+    const expectedOrigin = process.platform === 'win32'
+      ? `file:///${join(dir, 'v1.git').replace(/\\/g, '/')}`
+      : join(dir, 'v1.git');
+    assert.equal(sh(copy, ['remote', 'get-url', 'origin']).replace(/\\/g, '/'), expectedOrigin);
     assert.equal(existsSync(join(copy, 'migrations/002_add_column.sql')), true);
 
     const again = update(copy, '--yes');
