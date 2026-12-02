@@ -54,7 +54,7 @@ const DRAIN_ACCOUNT_COST = 3;
 
 /** A rule uses one extra outbound subrequest when its AI prompt can run. */
 function usesAiDm(
-  rule: Pick<Rule, 'ai_enabled' | 'ai_instructions'>,
+  rule: { ai_enabled: number | null; ai_instructions: string | null },
   commentText: string | null | undefined,
   apiKey?: string,
 ): boolean {
