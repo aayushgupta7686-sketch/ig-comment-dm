@@ -75,7 +75,7 @@ describe('AI comment DM generation', () => {
         generateCommentDm(
           'Please send the guide',
           'Be concise.',
-          'Hey {username}, here is the guide: https://example.com/guide',
+          'Hey {username}, here is your guide.'
           { apiKey: 'test-key' },
         ),
       ).rejects.toThrow('omitted the {username} placeholder');
