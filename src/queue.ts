@@ -450,7 +450,9 @@ export async function drainQueue(env: Env, subrequests: Subrequests): Promise<vo
  */
 export function drainRatePerMinute(accounts: number): number {
   const share = (SUBREQUESTS_PER_INVOCATION - 1) / Math.max(1, accounts);
-  return Math.max(0, Math.min(SENDS_PER_MINUTE, Math.floor((share - DRAIN_ACCOUNT_COST) / SEND_COST)));
+  // The displayed queue estimate uses the AI-enabled worst case, so it does
+  // not promise a faster drain rate than the subrequest budget can deliver.
+  return Math.max(0, Math.min(SENDS_PER_MINUTE, Math.floor((share - DRAIN_ACCOUNT_COST) / sendCost(0, true))));
 }
 
 async function drainAccount(
