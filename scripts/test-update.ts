@@ -563,7 +563,10 @@ describe('npm run update, end to end', () => {
     assert.match(first.out, /Moved forward to the latest version/);
     assert.equal(head(copy), v2);
     assert.equal(sh(copy, ['remote', 'get-url', 'upstream']), join(dir, 'upstream.git'));
-    assert.equal(sh(copy, ['remote', 'get-url', 'origin']).replace(/\\/g, '/'), `file:///${join(dir, 'v1.git').replace(/\\/g, '/')}`);
+    const expectedOrigin = process.platform === 'win32'
+      ? `file:///${join(dir, 'v1.git').replace(/\\/g, '/')}`
+      : join(dir, 'v1.git');
+    assert.equal(sh(copy, ['remote', 'get-url', 'origin']).replace(/\\/g, '/'), expectedOrigin);
     assert.equal(existsSync(join(copy, 'migrations/002_add_column.sql')), true);
 
     const again = update(copy, '--yes');
