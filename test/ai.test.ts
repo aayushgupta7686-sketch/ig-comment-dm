@@ -4,7 +4,7 @@ import { generateCommentDm } from '../src/ai.ts';
 describe('AI comment DM generation', () => {
   it('uses the comment and rule instructions and returns only the generated message', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ output_text: 'Hey! I can share the guide with you.' }), {
+      new Response(JSON.stringify({ output_text: 'Hey! I can share the guide with you: https://example.com/guide' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -17,7 +17,7 @@ describe('AI comment DM generation', () => {
         'Here is the guide: https://example.com/guide',
         { apiKey: 'test-key' },
       );
-      expect(result).toBe('Hey! I can share the guide with you.');
+      expect(result).toBe('Hey! I can share the guide with you: https://example.com/guide');
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(url).toBe('https://api.openai.com/v1/responses');
       expect(init.headers).toMatchObject({ Authorization: 'Bearer test-key' });
