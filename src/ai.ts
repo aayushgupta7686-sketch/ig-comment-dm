@@ -28,6 +28,7 @@ export async function generateCommentDm(
       },
       body: JSON.stringify({
         model: options.model || 'gpt-4.1-mini',
+        store: false,
         instructions: [
           'Write exactly one helpful, natural Instagram direct message.',
           'Follow the business instructions below. Do not invent prices, links, offers, facts, or promises. Preserve every URL and concrete offer detail from the reference fixed message.',
