@@ -217,7 +217,7 @@ export async function admitComment(
         rule_active: rule.active,
         extra_replies: posting,
         attempts: 0,
-      }, sendBy!)).called;
+      }, sendBy!, env.OPENAI_API_KEY, env.OPENAI_MODEL)).called;
     if (!called) await refundSendsStatement(env.DB, account.ig_user_id, minute, 1).run();
   }
   return claimed;
@@ -236,7 +236,7 @@ type Delivery = { called: boolean; stop: boolean };
  * act, and that might not hold later, puts the row back in the queue to try
  * again; anything that leaves it unsure whether the DM went out never does.
  */
-async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline: number): Promise<Delivery> {
+async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline: number, aiApiKey?: string, aiModel?: string): Promise<Delivery> {
   const now = nowSeconds();
   const skip =
     row.dm_text == null
@@ -260,7 +260,8 @@ async function deliver(db: D1Database, token: string, row: ClaimedSend, deadline
   if (row.ai_enabled === 1 && row.comment_text && row.ai_instructions?.trim()) {
     try {
       dmTemplate = await generateCommentDm(row.comment_text, row.ai_instructions, row.dm_text, {
-        apiKey: (globalThis as unknown as { OPENAI_API_KEY?: string }).OPENAI_API_KEY,
+        apiKey: aiApiKey,
+        model: aiModel,
       });
     } catch {
       // AI is optional: a provider error must never stop the existing fixed DM.
@@ -479,7 +480,7 @@ async function drainAccount(
       // The call is counted before it's made: if anything below throws, it
       // may have gone out, and its slot stays used.
       calls++;
-      const delivery = await deliver(env.DB, token, row, deadline);
+      const delivery = await deliver(env.DB, token, row, deadline, env.OPENAI_API_KEY, env.OPENAI_MODEL);
       if (!delivery.called) calls--;
       // Instagram asked this account to slow down, or its token died: the
       // rest wait in the queue, without spending a call each to hear it again.
