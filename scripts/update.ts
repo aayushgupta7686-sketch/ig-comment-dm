@@ -465,7 +465,14 @@ async function main(): Promise<void> {
   const top = git(['rev-parse', '--show-toplevel']);
   if (top.code === 127) stop(noGitMessage(false));
   // A ZIP unpacked inside some other repository would otherwise pass.
-  if (top.code !== 0 || realpathSync(top.out.trim()) !== realpathSync(ROOT)) stop(noGitMessage(true));
+  // Windows paths are case-insensitive, but Git may report the checkout path
+  // using different casing from the path Node derived from import.meta.url.
+  const reportedRoot = top.code === 0 ? realpathSync(top.out.trim()) : '';
+  const expectedRoot = realpathSync(ROOT);
+  const sameRoot = process.platform === 'win32'
+    ? reportedRoot.toLowerCase() === expectedRoot.toLowerCase()
+    : reportedRoot === expectedRoot;
+  if (top.code !== 0 || !sameRoot) stop(noGitMessage(true));
 
   // A rebase or bisect also leaves HEAD off any branch, and switching branches
   // would be the wrong advice for both, so these come first.
