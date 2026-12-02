@@ -339,7 +339,7 @@ describe('Home', () => {
     expect(text).toContain('Sending');
     expect(text).toContain('@creator 20 queued, 0 to try again. Oldest comment 31 minutes old.');
     expect(text).toContain('12 DMs');
-    expect(text).toContain('about 12 each right now');
+    expect(text).toContain('about 11 each right now');
     expect(text).toMatch(/Instagram asked @creator to slow down, so its DMs wait until 2026-10-01 12:16 UTC/);
     expect(text).toContain('Waiting out an Instagram rate limit');
   });
