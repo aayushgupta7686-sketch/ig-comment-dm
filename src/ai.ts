@@ -27,7 +27,7 @@ export async function generateCommentDm(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: options.model || 'gpt-4.1-mini',
+        model: options.model || 'gpt-6-luna',
         store: false,
         instructions: [
           'Write exactly one helpful, natural Instagram direct message.',
@@ -51,6 +51,14 @@ export async function generateCommentDm(
         .map((part) => part.text ?? '')
         .join('').trim();
     if (!output || output.length > 1000) throw new Error('OpenAI returned an empty or oversized DM');
+    // A generated rewrite must never silently drop a link the operator put in
+    // the fixed DM. If it does, the caller sends that fixed DM unchanged.
+    const referenceUrls = fallback.match(/https?:\/\/[^\s<>"')\]]+/g) ?? [];
+    const missingUrl = referenceUrls.find((url) => {
+      const normalized = url.replace(/[.,!?;:]+$/, '');
+      return normalized && !output.includes(normalized);
+    });
+    if (missingUrl) throw new Error('OpenAI omitted a URL from the fixed DM');
     return output;
   } finally {
     clearTimeout(timeout);
