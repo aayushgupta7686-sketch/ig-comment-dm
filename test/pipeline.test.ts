@@ -58,7 +58,7 @@ describe('a comment that matches an active rule', () => {
     });
     openai.outputText = 'Absolutely! Here is the beginner guide: https://example.com/g';
 
-    await postWebhook(commentPayload({ commentId: 'ai-personalized', text: 'Is this suitable for beginners?' }));
+    await postWebhook(commentPayload({ commentId: 'ai-personalized', text: 'Guide please — is this suitable for beginners?' }));
 
     expect(openai.calls).toHaveLength(1);
     expect(openai.calls[0]?.authorization).toBe('Bearer test-openai-key');
