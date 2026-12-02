@@ -63,7 +63,7 @@ describe('a comment that matches an active rule', () => {
     expect(openai.calls).toHaveLength(1);
     expect(openai.calls[0]?.authorization).toBe('Bearer test-openai-key');
     expect(openai.calls[0]?.body).toMatchObject({
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6-luna',
       input: expect.stringContaining('Is this suitable for beginners?'),
       instructions: expect.stringContaining('Be warm'),
     });
