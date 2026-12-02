@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { claimExtraReply } from '../src/db.ts';
 import { EXTRA_REPLY_NONE, EXTRA_REPLY_NO_DM, EXTRA_REPLY_OVER_CAP, EXTRA_REPLY_OWN_DM_ONLY } from '../src/other-replies.ts';
-import { meta } from './support/meta.ts';
+import { meta, openai } from './support/meta.ts';
 import { ACCESS_TOKEN, DAY, IG_USER, NOW, extraReplyRows, seedAccount, seedRule, sentRow, sentRows } from './support/seed.ts';
 import { commentPayload, commentValue, postWebhook, runMinutes } from './support/worker.ts';
 
@@ -46,6 +46,55 @@ describe('a comment that matches an active rule', () => {
       error: null,
       sent_at: NOW,
     });
+  });
+
+  it('uses the comment and rule instructions to personalize the DM with OpenAI', async () => {
+    await seedAccount();
+    await seedRule({
+      dmText: 'Here is the guide: https://example.com/g',
+      aiEnabled: true,
+      aiInstructions: 'Be warm, answer beginner questions, and include the guide link.',
+      publicReply: 'Sent you a DM!',
+    });
+    openai.outputText = 'Absolutely! Here is the beginner guide: https://example.com/g';
+
+    await postWebhook(commentPayload({ commentId: 'ai-personalized', text: 'Is this suitable for beginners?' }));
+
+    expect(openai.calls).toHaveLength(1);
+    expect(openai.calls[0]?.authorization).toBe('Bearer test-openai-key');
+    expect(openai.calls[0]?.body).toMatchObject({
+      model: 'gpt-4.1-mini',
+      input: expect.stringContaining('Is this suitable for beginners?'),
+      instructions: expect.stringContaining('Be warm'),
+    });
+    expect(dmCalls()).toEqual([
+      expect.objectContaining({
+        body: { recipient: { comment_id: 'ai-personalized' }, message: { text: 'Absolutely! Here is the beginner guide: https://example.com/g' } },
+      }),
+    ]);
+    expect(replyCalls()).toEqual([expect.objectContaining({ body: { message: 'Sent you a DM!' } })]);
+  });
+
+  it('falls back to the saved fixed DM when OpenAI is unavailable', async () => {
+    await seedAccount();
+    await seedRule({
+      dmText: 'Here is the fixed guide: https://example.com/fixed',
+      aiEnabled: true,
+      aiInstructions: 'Answer naturally and include the guide.',
+      publicReply: 'Sent you a DM!',
+    });
+    openai.status = 503;
+
+    await postWebhook(commentPayload({ commentId: 'ai-fallback', text: 'Can I have the guide?' }));
+
+    expect(openai.calls).toHaveLength(1);
+    expect(dmCalls()).toEqual([
+      expect.objectContaining({
+        body: { recipient: { comment_id: 'ai-fallback' }, message: { text: 'Here is the fixed guide: https://example.com/fixed' } },
+      }),
+    ]);
+    expect(replyCalls()).toEqual([expect.objectContaining({ body: { message: 'Sent you a DM!' } })]);
+    expect(await sentRow('ai-fallback')).toMatchObject({ dm_status: 'ok', reply_status: 'ok' });
   });
 
   it('sends only the DM when the rule has no public reply', async () => {
