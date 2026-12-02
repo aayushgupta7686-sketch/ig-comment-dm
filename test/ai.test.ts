@@ -42,6 +42,27 @@ describe('AI comment DM generation', () => {
     }
   });
 
+  it('rejects a generated DM that drops a URL from the fixed message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ output_text: 'Here are the details!' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+    try {
+      await expect(
+        generateCommentDm(
+          'Please send the guide',
+          'Be concise.',
+          'Here is the guide: https://example.com/guide',
+          { apiKey: 'test-key' },
+        ),
+      ).rejects.toThrow('omitted a URL');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not call OpenAI when the API key is absent', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
