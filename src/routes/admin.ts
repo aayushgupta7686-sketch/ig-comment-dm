@@ -1270,7 +1270,7 @@ function ruleForm(opts: {
         <p class="muted">When enabled, AI uses the commenter’s message and your instructions below. If AI is unavailable, the fixed DM above is sent instead. Leave off to keep current behaviour.</p>
         <label for="ai_instructions">AI instructions (optional)</label>
         <textarea id="ai_instructions" name="ai_instructions" maxlength="3000" placeholder="Explain what you offer, the tone, and what the DM should include.">${v.ai_instructions}</textarea>
-        <p class="muted">Up to 3,000 characters. Do not put secrets or private customer data here.</p>
+        <p class="muted">Required when AI is on; up to 3,000 characters. Do not put secrets or private customer data here.</p>
         <label for="public_reply_text">Public reply under their comment (optional)</label>
         <textarea id="public_reply_text" name="public_reply_text" maxlength="${String(PUBLIC_REPLY_MAX)}">${mainReply}</textarea>
         <p class="muted">
