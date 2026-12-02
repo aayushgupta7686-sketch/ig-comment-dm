@@ -412,13 +412,13 @@ describe('npm run update, end to end', () => {
   let v2 = '';
 
   const sh = (cwd: string, args: string[]): string => {
-    // Git for Windows can parse an absolute C:\\ path as an SSH-style remote
-    // (host:path). Convert only local clone/fetch source operands to Git Bash
-    // drive paths; leave destination paths and all other Git arguments untouched.
+    // Git for Windows treats a drive-letter path with backslashes as an
+    // scp-like remote (for example, C:\\Users\\name). For local clone/fetch
+    // sources, use forward slashes but preserve the Windows drive (C:/Users/...).
+    // Never convert to Git Bash's /c/... form: that is not a valid local path
+    // for this spawnSync invocation.
     const gitArgs = [...args];
     if (args[0] === 'clone' || args[0] === 'fetch') {
-      // Git clone/fetch accept options before the source. Skip options that
-      // take a value, plus flags, then convert the actual source operand.
       const valueOptions = new Set(['-o', '--origin', '-b', '--branch', '-u', '--upload-pack', '--depth', '--shallow-since', '--shallow-exclude', '--reference', '--separate-git-dir', '--server-option', '--config']);
       let sourceIndex = -1;
       for (let i = 1; i < args.length; i += 1) {
@@ -433,7 +433,8 @@ describe('npm run update, end to end', () => {
       }
       const source = sourceIndex >= 0 ? gitArgs[sourceIndex] : undefined;
       if (source && /^[A-Za-z]:[\\/]/.test(source)) {
-        gitArgs[sourceIndex] = source.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
+        assert.ok(existsSync(source), `Git local source path does not exist: ${source}`);
+        gitArgs[sourceIndex] = source.replace(/\\/g, '/');
       }
     }
     const res = spawnSync('git', gitArgs, { cwd, env, encoding: 'utf8' });
@@ -483,7 +484,7 @@ describe('npm run update, end to end', () => {
   };
 
   before(() => {
-    dir = mkdtempSync(join(tmpdir(), 'ig-update-'));
+    dir = mkdtempSync(join(tmpdir(), 'ig update-'));
     write(join(dir, 'gitconfig'), '');
     const inherited = Object.entries(process.env).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string' && !/^(GIT_|UPDATE_)/.test(entry[0]),
