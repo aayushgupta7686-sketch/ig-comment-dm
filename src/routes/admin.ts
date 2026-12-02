@@ -1267,7 +1267,7 @@ function ruleForm(opts: {
           <code>{username}</code> puts in their Instagram name and counts as 30. It’s the only placeholder for now.
         </p>
         <label><input type="checkbox" name="ai_enabled" value="1" ${v.ai_enabled ? 'checked' : ''} /> Use AI to personalize this DM</label>
-        <p class="muted">When enabled, AI uses the commenter’s message and your instructions below. If AI is unavailable, the fixed DM above is sent instead. Leave off to keep current behaviour.</p>
+        <p class="muted">When enabled, the commenter’s text and your instructions below are sent to OpenAI to draft the DM. If AI is unavailable, the fixed DM above is sent instead. Leave off to keep current behaviour.</p>
         <label for="ai_instructions">AI instructions (optional)</label>
         <textarea id="ai_instructions" name="ai_instructions" maxlength="3000" placeholder="Explain what you offer, the tone, and what the DM should include.">${v.ai_instructions}</textarea>
         <p class="muted">Required when AI is on; up to 3,000 characters. Do not put secrets or private customer data here.</p>
