@@ -104,6 +104,8 @@ function ruleJson(r: Rule, media?: Map<string, IgMediaItem>) {
     mediaId: r.media_id,
     media: r.media_id ? (media?.get(r.media_id) ?? null) : null,
     dmText: r.dm_text,
+    aiEnabled: r.ai_enabled === 1,
+    aiInstructions: r.ai_instructions ?? '',
     publicReplies: parsePublicReplies(r.public_reply_text),
     active: r.active === 1,
     createdAt: r.created_at,
@@ -396,6 +398,8 @@ type RuleBody = {
   replyWithoutDm?: boolean;
   mediaId?: string | null;
   dmText?: string;
+  aiEnabled?: boolean;
+  aiInstructions?: string;
   publicReplies?: string[];
 };
 
@@ -408,6 +412,8 @@ function toForm(b: RuleBody): Record<string, string> {
     match_mode: b.matchMode ?? 'word',
     media_id: b.mediaId ?? '',
     dm_text: b.dmText ?? '',
+    ai_enabled: b.aiEnabled ? '1' : '0',
+    ai_instructions: b.aiInstructions ?? '',
   };
   if (b.matchAll) form.match_all = '1';
   if (b.replyWithoutDm) form.reply_without_dm = '1';
